@@ -37,9 +37,13 @@ button{cursor:pointer}
 .top small{display:block;font-size:13px;color:var(--mut);font-weight:500}
 .ib{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center}
 .ib svg{width:22px;height:22px}
+.rb{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:800;padding:7px 11px;border-radius:999px;border:1px solid var(--line);background:var(--card);white-space:nowrap}
+.rb svg{width:16px;height:16px}
+.rb.own{background:#f2b632;border-color:#f2b632;color:#17161a}
 </style>
 <header class="wrap top">
   <h1><span id="bizName">Showroom Motor</span><small>Catatan motor masuk &amp; terjual</small></h1>
+  <span class="rb" id="roleBadge" hidden></span>
   <button class="ib" id="btnSet" aria-label="Pengaturan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </header>
 
@@ -149,7 +153,7 @@ const MOTOR=`<svg viewBox="0 0 120 80" fill="none" stroke="currentColor" stroke-
 
 /* ---------- Supabase: data online, realtime, foto ---------- */
 const SB=supabase.createClient('https://vjlebiwcngjpgvmgroob.supabase.co','sb_publishable_Kf2njVYsNsQr_WjSlD02og_o9LlH6M6');
-let ME=null;const isOwner=()=>ME&&ME.peran==='owner';
+let ME=null;const isOwner=()=>ME&&ME.peran==='owner';const canDel=x=>isOwner()||(ME&&x&&x.oleh===ME.id);
 const ck=r=>{if(r.error)throw r.error;return r.data};
 const urlCache={};
 const U=p=>!p?'':p.startsWith('data:')?p:(urlCache[p]||'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==');
@@ -160,9 +164,9 @@ let loading=null;
 function reload(){if(loading)return loading;loading=(async()=>{try{
  const [pg,ms,bs,ps]=await Promise.all([SB.from('pengaturan').select('*').eq('id',1).maybeSingle(),all('motor'),all('biaya'),all('pengeluaran')]);ck(pg);
  const by={};bs.forEach(b=>(by[b.motor_id]??=[]).push({id:b.id,tgl:b.tgl,ket:b.ket,bengkel:b.bengkel,nominal:b.nominal,foto:b.foto}));
- const motors=ms.map(r=>({id:r.id,plat:r.plat,tglBeli:r.tgl_beli,merk:r.merk,tipe:r.tipe,tahun:r.tahun,warna:r.warna,noRangka:r.no_rangka,noMesin:r.no_mesin,hargaBeli:r.harga_beli,penjual:r.penjual,hpPenjual:r.hp_penjual,catatan:r.catatan,fotos:r.fotos||[],notaBeli:r.nota_beli||[],biaya:by[r.id]||[],jual:r.terjual?{tgl:r.tgl_jual||r.tgl_beli,harga:r.harga_jual||0,pembeli:r.pembeli,hp:r.hp_pembeli,catatan:r.catatan_jual}:null}));
+ const motors=ms.map(r=>({id:r.id,oleh:r.dibuat_oleh,plat:r.plat,tglBeli:r.tgl_beli,merk:r.merk,tipe:r.tipe,tahun:r.tahun,warna:r.warna,noRangka:r.no_rangka,noMesin:r.no_mesin,hargaBeli:r.harga_beli,penjual:r.penjual,hpPenjual:r.hp_penjual,catatan:r.catatan,fotos:r.fotos||[],notaBeli:r.nota_beli||[],biaya:by[r.id]||[],jual:r.terjual?{tgl:r.tgl_jual||r.tgl_beli,harga:r.harga_jual||0,pembeli:r.pembeli,hp:r.hp_pembeli,catatan:r.catatan_jual}:null}));
  await signAll(motors.flatMap(m=>[...m.fotos,...m.notaBeli,...m.biaya.map(b=>b.foto)]));
- S={name:pg.data?.nama_usaha||'Showroom Motor',modalAwal:pg.data?.modal_awal||0,motors,pengeluaran:ps.map(p=>({id:p.id,tgl:p.tgl,kategori:p.kategori,ket:p.ket,nominal:p.nominal}))};
+ S={name:pg.data?.nama_usaha||'Showroom Motor',modalAwal:pg.data?.modal_awal||0,motors,pengeluaran:ps.map(p=>({id:p.id,oleh:p.dibuat_oleh,tgl:p.tgl,kategori:p.kategori,ket:p.ket,nominal:p.nominal}))};
  softRender()}finally{loading=null}})();return loading}
 let pending=false;
 function softRender(){const a=document.activeElement;if(a&&a.id!=='srch'&&a.closest&&a.closest('#view')&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)){pending=true;return}pending=false;render()}
@@ -202,6 +206,7 @@ function search(list){const s=q.trim().toLowerCase();return s?list.filter(m=>[m.
 const searchBox=ph=>`<input class="srch" id="srch" type="search" placeholder="${ph}" value="${esc(q)}">`;
 
 function render(){nav();$('#bizName').textContent=S.name||'Showroom Motor';
+ const rb=$('#roleBadge');rb.hidden=!ME;if(ME){rb.className='rb'+(isOwner()?' own':'');rb.innerHTML=isOwner()?'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 18h18v2H3zM3 7l4.5 4L12 4l4.5 7L21 7l-1.6 9H4.6z"/></svg>Owner':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>Staf';rb.title='Masuk sebagai '+(ME.nama||'')}
  const T=totals(),v=$('#view');
  if(tab==='ringkasan'){
   const months=[];const n=new Date();for(let i=5;i>=0;i--){const d=new Date(n.getFullYear(),n.getMonth()-i,1);months.push({k:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'),l:BLN[d.getMonth()].slice(0,3)})}
@@ -225,13 +230,13 @@ function render(){nav();$('#bizName').textContent=S.name||'Showroom Motor';
   <h2 class="sh">Pengeluaran lain <span class="mut">${rp(T.lain)}</span></h2><p class="mut" style="margin-top:-6px">Gaji, listrik, sewa, iklan — biaya yang bukan untuk satu motor tertentu.</p>
   <form class="box pf" id="fPeng"><div class="row2"><div class="fld"><label for="pTgl">Tanggal</label><input id="pTgl" type="date" value="${today()}" required></div><div class="fld"><label for="pKat">Jenis</label><select id="pKat"><option>Gaji</option><option>Listrik &amp; air</option><option>Sewa tempat</option><option>Iklan</option><option>Lainnya</option></select></div></div>
   <div class="row2"><div class="fld"><label for="pKet">Keterangan</label><input id="pKet" required placeholder="Contoh: gaji mekanik"></div><div class="fld"><label for="pNom">Nominal (Rp)</label><input id="pNom" inputmode="numeric" required placeholder="0"></div></div><button class="btn">Simpan pengeluaran</button></form>
-  <div class="box">${S.pengeluaran.slice().sort((a,b)=>b.tgl.localeCompare(a.tgl)).map(p=>`<div class="li"><div><b>${esc(p.ket)}</b><span class="mut">${tgl(p.tgl)} · ${esc(p.kategori)}</span></div><b class="num">${rp(p.nominal)}</b>${isOwner()?`<button class="x" data-delp="${p.id}" aria-label="Hapus">×</button>`:""}</div>`).join('')||'<p class="mut">Belum ada pengeluaran lain.</p>'}</div>`}
+  <div class="box">${S.pengeluaran.slice().sort((a,b)=>b.tgl.localeCompare(a.tgl)).map(p=>`<div class="li"><div><b>${esc(p.ket)}</b><span class="mut">${tgl(p.tgl)} · ${esc(p.kategori)}</span></div><b class="num">${rp(p.nominal)}</b>${canDel(p)?`<button class="x" data-delp="${p.id}" aria-label="Hapus pengeluaran">×</button>`:""}</div>`).join('')||'<p class="mut">Belum ada pengeluaran lain.</p>'}</div>`}
  const s=$('#srch');if(s){s.oninput=()=>{q=s.value;const p=s.selectionStart;render();const n=$('#srch');n.focus();n.setSelectionRange(p,p)}}
 }
 const empty=t=>`<div class="empty">${MOTOR}<p>${esc(t)}</p></div>`;
 
 $('#view').addEventListener('click',e=>{const o=e.target.closest('[data-open]');if(o)return detail(o.dataset.open);
- const dp=e.target.closest('[data-delp]');if(dp)return ask('Hapus pengeluaran ini?',()=>run(async()=>{ck(await SB.from('pengeluaran').delete().eq('id',dp.dataset.delp))}));
+ const dp=e.target.closest('[data-delp]');if(dp)return ask('Hapus pengeluaran "'+((S.pengeluaran.find(p=>p.id===dp.dataset.delp)||{}).ket||'')+'"?',()=>run(async()=>{ck(await SB.from('pengeluaran').delete().eq('id',dp.dataset.delp))}));
  if(e.target.id==='cpCsv'){const rows=[['Plat','Merk','Tipe','Tahun','Tgl beli','Harga beli','Biaya servis','Tgl jual','Harga jual','Pembeli','Laba']];S.motors.forEach(m=>rows.push([m.plat,m.merk,m.tipe,m.tahun,m.tglBeli,m.hargaBeli,biayaOf(m),m.jual?.tgl||'',m.jual?.harga||'',m.jual?.pembeli||'',m.jual?labaOf(m):'']));
   const t=rows.map(r=>r.map(c=>String(c).replace(/\t/g,' ')).join('\t')).join('\n');navigator.clipboard.writeText(t).then(()=>toast('Tersalin. Tempel (paste) di Excel / Google Sheets.'),()=>toast('Gagal menyalin di perangkat ini.'))}});
 $('#view').addEventListener('submit',async e=>{if(e.target.id!=='fPeng')return;e.preventDefault();const row={tgl:$('#pTgl').value||today(),kategori:$('#pKat').value,ket:$('#pKet').value.trim(),nominal:num($('#pNom').value)};document.activeElement?.blur();await run(async()=>{ck(await SB.from('pengeluaran').insert(row))},'Pengeluaran tersimpan')});
@@ -245,7 +250,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#viewer').hidden)$('#
 $('#viewer').onclick=()=>$('#viewer').hidden=true;
 function zoom(src){$('#viewImg').src=U(src);$('#viewer').hidden=false}
 let after=null;
-function ask(t,fn){const back=panel.innerHTML,wasOpen=!sheet.hidden;open(`<div class="ph"><h2>${esc(t)}</h2></div><p class="mut">Data yang dihapus tidak bisa dikembalikan.</p><div class="btns"><button class="btn ghost" id="aNo">Batal</button><button class="btn red" id="aYes">Ya, hapus</button></div>`);
+function ask(t,fn){const back=panel.innerHTML,wasOpen=!sheet.hidden;open(`<div class="ph"><h2>${esc(t)}</h2></div><p class="mut">Yakin mau dihapus? Data yang dihapus tidak bisa dikembalikan.</p><div class="btns"><button class="btn ghost" id="aNo">Tidak</button><button class="btn red" id="aYes">Ya, hapus</button></div>`);
  $('#aNo').onclick=()=>{if(wasOpen&&after){after()}else close()};$('#aYes').onclick=async()=>{await fn();if(wasOpen&&after)after();else close()}}
 function compress(file){return new Promise(ok=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const M=1100,k=Math.min(1,M/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.72))};im.onerror=()=>ok(null);im.src=r.result};r.onerror=()=>ok(null);r.readAsDataURL(file)})}
 /* pemilih foto: arr = array yang diubah langsung */
@@ -299,18 +304,18 @@ function detail(id){const m=S.motors.find(x=>x.id===id);if(!m)return close();aft
   <div class="row2"><div class="fld"><label for="jPb">Pembeli</label><input id="jPb" placeholder="Nama pembeli"></div><div class="fld"><label for="jHp">No. HP pembeli</label><input id="jHp" type="tel" placeholder="08…"></div></div>
   <div class="fld"><label for="jCt">Catatan</label><input id="jCt" placeholder="Cash / kredit / DP, dll"></div><p class="mut" id="jPrev">Masukkan harga jual untuk melihat laba.</p><button class="btn red">Tandai terjual</button></form>`}
  <div class="sum"><div><span>Harga beli</span><b class="num">${rp(m.hargaBeli)}</b></div><div><span>Biaya perbaikan</span><b class="num">${rp(biayaOf(m))}</b></div><div><span>Total modal</span><b class="num">${rp(modalOf(m))}</b></div>${m.jual?`<div><span>Harga jual</span><b class="num">${rp(m.jual.harga)}</b></div><div class="tot"><span>Laba</span><span class="num ${labaOf(m)<0?'neg':'pos'}">${rp(labaOf(m))}</span></div>`:''}</div>
- <div class="btns" style="margin-top:14px"><button class="btn ghost" id="dEdit">Ubah data</button>${m.jual?'<button class="btn ghost" id="dUnsell">Batalkan penjualan</button>':''}${isOwner()?`<button class="btn ghost" id="dDel" style="color:var(--red)">Hapus motor</button>`:""}</div>`);
+ <div class="btns" style="margin-top:14px"><button class="btn ghost" id="dEdit">Ubah data</button>${m.jual?'<button class="btn ghost" id="dUnsell">Batalkan penjualan</button>':''}${canDel(m)?`<button class="btn ghost" id="dDel" style="color:var(--red)">Hapus motor</button>`:""}</div>`);
  panel.querySelectorAll('[data-zf]').forEach(i=>i.onclick=()=>zoom(m.fotos[+i.dataset.zf]));
  panel.querySelectorAll('[data-zn]').forEach(i=>i.onclick=()=>zoom(m.notaBeli[+i.dataset.zn]));
  panel.querySelectorAll('[data-zb]').forEach(i=>i.onclick=()=>zoom(m.biaya.find(b=>b.id===i.dataset.zb).foto));
- panel.querySelectorAll('[data-delb]').forEach(b=>b.onclick=()=>ask('Hapus biaya ini?',()=>run(async()=>{const x=m.biaya.find(y=>y.id===b.dataset.delb);ck(await SB.from('biaya').delete().eq('id',b.dataset.delb));if(x)rmFoto([x.foto])})));
+ panel.querySelectorAll('[data-delb]').forEach(b=>b.onclick=()=>ask('Hapus biaya "'+((m.biaya.find(y=>y.id===b.dataset.delb)||{}).ket||'')+'"?',()=>run(async()=>{const x=m.biaya.find(y=>y.id===b.dataset.delb);ck(await SB.from('biaya').delete().eq('id',b.dataset.delb));if(x)rmFoto([x.foto])})));
  const bf=[];picker('pkB',bf);
  $('#fBiaya').onsubmit=async e=>{e.preventDefault();const row={motor_id:id,tgl:$('#bTgl').value||today(),ket:$('#bKet').value.trim(),bengkel:$('#bBk').value.trim(),nominal:num($('#bNom').value)};if(await run(async()=>{row.foto=(await up(bf.slice(0,1),id))[0]||'';ck(await SB.from('biaya').insert(row))},'Biaya tersimpan'))detail(id)};
  const fj=$('#fJual');if(fj){$('#jHarga').addEventListener('input',()=>{const h=num($('#jHarga').value),l=h-modalOf(m);$('#jPrev').innerHTML=h?`Perkiraan laba: <b class="${l<0?'neg':'pos'}">${rp(l)}</b>`:'Masukkan harga jual untuk melihat laba.'});
   fj.onsubmit=async e=>{e.preventDefault();const h=num($('#jHarga').value);if(!h){toast('Isi harga jual dulu');return}const row={terjual:true,tgl_jual:$('#jTgl').value||today(),harga_jual:h,pembeli:$('#jPb').value.trim(),hp_pembeli:$('#jHp').value.trim(),catatan_jual:$('#jCt').value.trim()};if(await run(async()=>{ck(await SB.from('motor').update(row).eq('id',id))},'Motor ditandai terjual'))detail(id)}}
  $('#dEdit').onclick=()=>formMotor(id);
  const un=$('#dUnsell');if(un)un.onclick=async()=>{if(await run(async()=>{ck(await SB.from('motor').update({terjual:false,tgl_jual:null,harga_jual:null,pembeli:'',hp_pembeli:'',catatan_jual:''}).eq('id',id))},'Penjualan dibatalkan, motor kembali ke stok'))detail(id)};
- const dd=$('#dDel');if(dd)dd.onclick=()=>{after=null;ask('Hapus motor '+(m.plat||'')+'?',()=>run(async()=>{ck(await SB.from('motor').delete().eq('id',id));rmFoto([...m.fotos,...m.notaBeli,...m.biaya.map(b=>b.foto)])}))}}
+ const dd=$('#dDel');if(dd)dd.onclick=()=>{ask('Hapus motor '+(m.plat||[m.merk,m.tipe].join(' '))+' beserta biaya & fotonya?',async()=>{if(await run(async()=>{ck(await SB.from('motor').delete().eq('id',id));rmFoto([...m.fotos,...m.notaBeli,...m.biaya.map(b=>b.foto)])},'Motor dihapus'))after=null})}}
 
 /* ---------- pengaturan ---------- */
 $('#btnSet').onclick=async()=>{after=null;const own=isOwner();
