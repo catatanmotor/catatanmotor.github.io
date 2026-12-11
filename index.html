@@ -161,8 +161,9 @@ let signT=Date.now();
 async function signAll(paths){if(Date.now()-signT>864e5){for(const k in urlCache)delete urlCache[k];signT=Date.now()}const need=[...new Set(paths)].filter(p=>p&&!p.startsWith('data:')&&!urlCache[p]);
  for(let i=0;i<need.length;i+=100){const r=await SB.storage.from('foto').createSignedUrls(need.slice(i,i+100),604800);(r.data||[]).forEach(d=>{if(d.signedUrl)urlCache[d.path]=d.signedUrl})}}
 async function all(tbl){let out=[],from=0;for(;;){const d=ck(await SB.from(tbl).select('*').order('created_at').order('id').range(from,from+999));out=out.concat(d);if(d.length<1000)break;from+=1000}return out}
-let loading=null;
-function reload(){if(loading)return loading;loading=(async()=>{try{
+let loading=null,queued=null;
+/* kalau sedang memuat, antre satu muat-ulang baru supaya hasil tulis terakhir pasti terbaca */
+function reload(){if(loading){if(!queued)queued=loading.catch(()=>{}).then(()=>{queued=null;return reload()});return queued}loading=(async()=>{try{
  const [pg,ms,bs,ps]=await Promise.all([SB.from('pengaturan').select('*').eq('id',1).maybeSingle(),all('motor'),all('biaya'),all('pengeluaran')]);ck(pg);
  const by={};bs.forEach(b=>(by[b.motor_id]??=[]).push({id:b.id,tgl:b.tgl,ket:b.ket,bengkel:b.bengkel,nominal:b.nominal,foto:b.foto}));
  const motors=ms.map(r=>({id:r.id,oleh:r.dibuat_oleh,plat:r.plat,tglBeli:r.tgl_beli,merk:r.merk,tipe:r.tipe,tahun:r.tahun,warna:r.warna,noRangka:r.no_rangka,noMesin:r.no_mesin,hargaBeli:r.harga_beli,penjual:r.penjual,hpPenjual:r.hp_penjual,catatan:r.catatan,fotos:r.fotos||[],notaBeli:r.nota_beli||[],biaya:by[r.id]||[],jual:r.terjual?{tgl:r.tgl_jual||r.tgl_beli,harga:r.harga_jual||0,pembeli:r.pembeli,hp:r.hp_pembeli,catatan:r.catatan_jual}:null}));
