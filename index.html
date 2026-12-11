@@ -157,7 +157,8 @@ let ME=null;const isOwner=()=>ME&&ME.peran==='owner';const canDel=x=>isOwner()||
 const ck=r=>{if(r.error)throw r.error;return r.data};
 const urlCache={};
 const U=p=>!p?'':p.startsWith('data:')?p:(urlCache[p]||'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==');
-async function signAll(paths){const need=[...new Set(paths)].filter(p=>p&&!p.startsWith('data:')&&!urlCache[p]);
+let signT=Date.now();
+async function signAll(paths){if(Date.now()-signT>864e5){for(const k in urlCache)delete urlCache[k];signT=Date.now()}const need=[...new Set(paths)].filter(p=>p&&!p.startsWith('data:')&&!urlCache[p]);
  for(let i=0;i<need.length;i+=100){const r=await SB.storage.from('foto').createSignedUrls(need.slice(i,i+100),604800);(r.data||[]).forEach(d=>{if(d.signedUrl)urlCache[d.path]=d.signedUrl})}}
 async function all(tbl){let out=[],from=0;for(;;){const d=ck(await SB.from(tbl).select('*').order('created_at').order('id').range(from,from+999));out=out.concat(d);if(d.length<1000)break;from+=1000}return out}
 let loading=null;
@@ -325,7 +326,9 @@ $('#btnSet').onclick=async()=>{after=null;const own=isOwner();
  <div class="dsec">Kode showroom</div><p class="mut">Bagikan kode ini ke staf. Mereka daftar akun sendiri, lalu memasukkan kode ini untuk bergabung.</p>
  <div class="box" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b id="sKode" style="font-size:22px;letter-spacing:.12em;flex:1">••••••••</b><button class="btn ghost" id="sCpK">Salin</button><button class="btn ghost" id="sNewK">Ganti kode</button></div>`:'<p class="mut">Nama usaha, modal awal, dan kode showroom hanya bisa diubah owner.</p>'}
  <div class="dsec">Anggota</div><div class="box" id="sAng"><p class="mut">Memuat…</p></div>
+ <div class="dsec">Ganti kata sandi</div><form id="fPw" class="box"><div class="fld"><label for="pw1">Kata sandi baru (minimal 6 karakter)</label><input id="pw1" type="password" minlength="6" required autocomplete="new-password"></div><div class="fld"><label for="pw2">Ulangi kata sandi baru</label><input id="pw2" type="password" minlength="6" required autocomplete="new-password"></div><button class="btn">Ganti kata sandi</button></form>
  <div class="btns"><button class="btn ghost" id="sOut">Keluar dari akun</button></div>`);
+ $('#fPw').onsubmit=async e=>{e.preventDefault();const a=$('#pw1').value,b=$('#pw2').value;if(a!==b){toast('Kata sandi baru dan ulangannya tidak sama');return}const r=await SB.auth.updateUser({password:a});if(r.error)toast('Gagal: '+r.error.message);else{e.target.reset();toast('Kata sandi berhasil diganti')}};
  $('#sOut').onclick=async()=>{await SB.auth.signOut();close()};
  const drawAng=async()=>{const r=await SB.from('anggota').select('*').order('created_at');const el=$('#sAng');if(!el)return;el.innerHTML=(r.data||[]).map(a=>`<div class="li"><div><b>${esc(a.nama||'-')}</b><span class="mut">${a.peran==='owner'?'Owner':'Staf'}</span></div>${own&&a.user_id!==ME.id?`<button class="x" data-rma="${esc(a.user_id)}" aria-label="Keluarkan anggota">×</button>`:''}</div>`).join('')||'<p class="mut">-</p>';
   el.querySelectorAll('[data-rma]').forEach(b=>b.onclick=async()=>{const r2=await SB.from('anggota').delete().eq('user_id',b.dataset.rma);if(r2.error)toast('Gagal: '+r2.error.message);else{toast('Anggota dikeluarkan');drawAng()}})};drawAng();
