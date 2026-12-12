@@ -106,6 +106,8 @@ button{cursor:pointer}
 .unit{display:grid;text-align:left;padding:0;border:1px solid var(--line);background:var(--card);border-radius:16px;overflow:hidden}
 .ph0{aspect-ratio:16/10;background:light-dark(#e2ded6,#2b2925);display:grid;place-items:center;color:var(--mut);position:relative}
 .ph0 img{width:100%;height:100%;object-fit:cover}.ph0 svg{width:40%}
+.tag.kat{background:#f2b632;color:#17161a}
+.chk{display:flex;gap:10px;align-items:center;font-weight:700;min-height:44px;cursor:pointer}.chk input{width:22px;height:22px;accent-color:var(--red);flex:none}
 .tag{position:absolute;top:10px;left:10px;background:var(--grn);color:#fff;font-size:12px;font-weight:800;padding:3px 8px;border-radius:6px}
 .ub{padding:12px 14px 14px;display:grid;gap:4px}.ub b{font-size:17px}
 .mm{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px;margin-top:4px;padding-top:8px;border-top:1px dashed var(--line)}
@@ -166,9 +168,9 @@ let loading=null,queued=null;
 function reload(){if(loading){if(!queued)queued=loading.catch(()=>{}).then(()=>{queued=null;return reload()});return queued}loading=(async()=>{try{
  const [pg,ms,bs,ps]=await Promise.all([SB.from('pengaturan').select('*').eq('id',1).maybeSingle(),all('motor'),all('biaya'),all('pengeluaran')]);ck(pg);
  const by={};bs.forEach(b=>(by[b.motor_id]??=[]).push({id:b.id,tgl:b.tgl,ket:b.ket,bengkel:b.bengkel,nominal:b.nominal,foto:b.foto}));
- const motors=ms.map(r=>({id:r.id,oleh:r.dibuat_oleh,plat:r.plat,tglBeli:r.tgl_beli,merk:r.merk,tipe:r.tipe,tahun:r.tahun,warna:r.warna,noRangka:r.no_rangka,noMesin:r.no_mesin,hargaBeli:r.harga_beli,penjual:r.penjual,hpPenjual:r.hp_penjual,catatan:r.catatan,fotos:r.fotos||[],notaBeli:r.nota_beli||[],biaya:by[r.id]||[],jual:r.terjual?{tgl:r.tgl_jual||r.tgl_beli,harga:r.harga_jual||0,pembeli:r.pembeli,hp:r.hp_pembeli,catatan:r.catatan_jual}:null}));
+ const motors=ms.map(r=>({id:r.id,oleh:r.dibuat_oleh,plat:r.plat,tglBeli:r.tgl_beli,merk:r.merk,tipe:r.tipe,tahun:r.tahun,warna:r.warna,noRangka:r.no_rangka,noMesin:r.no_mesin,hargaBeli:r.harga_beli,penjual:r.penjual,hpPenjual:r.hp_penjual,catatan:r.catatan,tampil:!!r.tampil_katalog,hargaTawar:r.harga_tawar||0,deskripsi:r.deskripsi_katalog||'',fotos:r.fotos||[],notaBeli:r.nota_beli||[],biaya:by[r.id]||[],jual:r.terjual?{tgl:r.tgl_jual||r.tgl_beli,harga:r.harga_jual||0,pembeli:r.pembeli,hp:r.hp_pembeli,catatan:r.catatan_jual}:null}));
  await signAll(motors.flatMap(m=>[...m.fotos,...m.notaBeli,...m.biaya.map(b=>b.foto)]));
- S={name:pg.data?.nama_usaha||'Showroom Motor',modalAwal:pg.data?.modal_awal||0,motors,pengeluaran:ps.map(p=>({id:p.id,oleh:p.dibuat_oleh,tgl:p.tgl,kategori:p.kategori,ket:p.ket,nominal:p.nominal}))};
+ S={name:pg.data?.nama_usaha||'Showroom Motor',modalAwal:pg.data?.modal_awal||0,wa:pg.data?.wa_showroom||'',alamat:pg.data?.alamat||'',motors,pengeluaran:ps.map(p=>({id:p.id,oleh:p.dibuat_oleh,tgl:p.tgl,kategori:p.kategori,ket:p.ket,nominal:p.nominal}))};
  softRender()}finally{loading=null}})();return loading}
 let pending=false;
 function softRender(){const a=document.activeElement;if(a&&a.id!=='srch'&&a.closest&&a.closest('#view')&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)){pending=true;return}pending=false;render()}
@@ -200,7 +202,7 @@ addEventListener('hashchange',()=>{const t=location.hash.slice(1);if(TABS.some(x
 
 /* ---------- tampilan ---------- */
 function card(m){const f=m.fotos[0];return`<button class="unit" data-open="${m.id}">
- <div class="ph0">${f?`<img src="${U(f)}" loading="lazy" alt="">`:MOTOR}${m.jual?'<span class="tag">TERJUAL</span>':''}</div>
+ <div class="ph0">${f?`<img src="${U(f)}" loading="lazy" alt="">`:MOTOR}${m.jual?'<span class="tag">TERJUAL</span>':m.tampil?'<span class="tag kat">DI KATALOG</span>':''}</div>
  <div class="ub"><span class="plate">${esc(m.plat||'TANPA PLAT')}</span>
  <b>${esc(m.merk)} ${esc(m.tipe)} ${esc(m.tahun)}</b><span class="mut">${esc(m.warna)} · masuk ${tgl(m.tglBeli)}</span>
  <span class="mm"><span>Modal <b class="num">${rp(modalOf(m))}</b></span>${m.jual?`<span class="${labaOf(m)<0?'neg':'pos'}">Laba <b class="num">${rp(labaOf(m))}</b></span>`:`<span>Servis <b class="num">${rp(biayaOf(m))}</b></span>`}</span></div></button>`}
@@ -275,10 +277,12 @@ function formMotor(id){const m=id?S.motors.find(x=>x.id===id):null;const fotos=m
  <div class="row2">${f('penjual','Dibeli dari','Nama penjual')}${f('hpPenjual','No. HP penjual','08…','tel')}</div>
  <div class="fld"><label>Foto nota pembelian / kwitansi</label><div class="pick" id="pkNota"></div></div>
  <div class="fld"><label for="f_catatan">Catatan</label><textarea id="f_catatan" rows="2" placeholder="Kondisi, kelengkapan surat, dll">${esc(m?.catatan||'')}</textarea></div>
+ <div class="box" style="margin-bottom:12px"><label class="chk"><input type="checkbox" id="f_tampil" ${m?.tampil?'checked':''}>Tampilkan di katalog calon pembeli</label><p class="mut" style="margin:2px 0 10px">Yang dilihat pembeli hanya foto kendaraan, merk, tipe, tahun, warna, harga penawaran, dan deskripsi di bawah. Plat, harga beli, nota, dan catatan tidak ikut tampil. Motor yang sudah terjual otomatis hilang dari katalog.</p>
+ ${rpIn('f_hargaTawar','Harga penawaran ke pembeli (Rp)',m?.hargaTawar)}<div class="fld" style="margin:0"><label for="f_deskripsi">Deskripsi untuk pembeli</label><textarea id="f_deskripsi" rows="2" placeholder="Mis. pajak hidup, surat lengkap, siap pakai">${esc(m?.deskripsi||'')}</textarea></div></div>
  <div class="btns"><button type="button" class="btn ghost" data-close>Batal</button><button class="btn red">Simpan</button></div></form>`);
  picker('pkFoto',fotos);picker('pkNota',nota);
  $('#fMotor').onsubmit=async e=>{e.preventDefault();const g=k=>$('#f_'+k).value.trim();
-  const d={plat:g('plat').toUpperCase(),tgl_beli:g('tglBeli')||today(),merk:g('merk'),tipe:g('tipe'),tahun:g('tahun'),warna:g('warna'),no_rangka:g('noRangka'),no_mesin:g('noMesin'),harga_beli:num(g('hargaBeli')),penjual:g('penjual'),hp_penjual:g('hpPenjual'),catatan:g('catatan')};
+  const d={plat:g('plat').toUpperCase(),tgl_beli:g('tglBeli')||today(),merk:g('merk'),tipe:g('tipe'),tahun:g('tahun'),warna:g('warna'),no_rangka:g('noRangka'),no_mesin:g('noMesin'),harga_beli:num(g('hargaBeli')),penjual:g('penjual'),hp_penjual:g('hpPenjual'),catatan:g('catatan'),tampil_katalog:$('#f_tampil').checked,harga_tawar:num(g('hargaTawar'))||null,deskripsi_katalog:g('deskripsi')};
   if(!d.merk&&!d.tipe&&!d.plat){toast('Isi minimal plat atau merk/tipe');return}
   const mid=m?m.id:crypto.randomUUID();
   const ok=await run(async()=>{d.fotos=await up(fotos,mid);d.nota_beli=await up(nota,mid);
@@ -293,6 +297,7 @@ function detail(id){const m=S.motors.find(x=>x.id===id);if(!m)return close();aft
  <h2 style="font-size:24px">${esc(m.merk)} ${esc(m.tipe)} ${esc(m.tahun)}</h2><p class="mut" style="margin:4px 0 12px">${esc(m.warna)} · ${m.jual?'<b class="pos">Sudah terjual '+tgl(m.jual.tgl)+'</b>':'Masih di stok'}</p>
  ${m.fotos.length?`<div class="strip">${m.fotos.map((f,i)=>`<img src="${U(f)}" loading="lazy" alt="Foto ${i+1}" data-zf="${i}">`).join('')}</div>`:`<div class="ph0" style="border-radius:14px">${MOTOR}</div>`}
  <div class="dsec">Data pembelian</div><div class="info"><span>Tanggal beli</span><b>${tgl(m.tglBeli)}</b><span>Harga beli</span><b class="num">${rp(m.hargaBeli)}</b><span>Dari</span><b>${esc(m.penjual||'-')}${m.hpPenjual?' · '+esc(m.hpPenjual):''}</b>${m.noRangka?`<span>No. rangka</span><b>${esc(m.noRangka)}</b>`:''}${m.noMesin?`<span>No. mesin</span><b>${esc(m.noMesin)}</b>`:''}${m.catatan?`<span>Catatan</span><b style="font-weight:500">${esc(m.catatan)}</b>`:''}</div>
+ ${m.jual?'':`<div class="dsec">Katalog pembeli</div><p class="mut" style="margin:0">${m.tampil?'<b class="pos">Tampil di katalog</b>'+(m.hargaTawar?' · harga penawaran <b class="num">'+rp(m.hargaTawar)+'</b>':' · harga belum diisi (pembeli melihat “Hubungi untuk harga”)'):'Belum ditampilkan. Aktifkan lewat “Ubah data”.'}</p>`}
  <div class="dsec">Nota pembelian <span class="mut">${m.notaBeli.length} foto</span></div>${m.notaBeli.length?`<div class="strip">${m.notaBeli.map((f,i)=>`<img src="${U(f)}" loading="lazy" alt="Nota ${i+1}" data-zn="${i}" style="height:120px">`).join('')}</div>`:'<p class="mut">Belum ada foto nota. Tambahkan lewat “Ubah data”.</p>'}
  <div class="dsec">Biaya perbaikan <b class="num">${rp(biayaOf(m))}</b></div>
  <div>${by.map(b=>`<div class="li">${b.foto?`<img src="${U(b.foto)}" alt="Nota servis" data-zb="${b.id}" style="width:44px;height:44px;object-fit:cover;border-radius:8px;cursor:zoom-in">`:''}<div><b>${esc(b.ket)}</b><span class="mut">${tgl(b.tgl)}${b.bengkel?' · '+esc(b.bengkel):''}</span></div><b class="num">${rp(b.nominal)}</b><button class="x" data-delb="${b.id}" aria-label="Hapus biaya">×</button></div>`).join('')||'<p class="mut">Belum ada biaya perbaikan.</p>'}</div>
@@ -323,7 +328,9 @@ function detail(id){const m=S.motors.find(x=>x.id===id);if(!m)return close();aft
 $('#btnSet').onclick=async()=>{after=null;const own=isOwner();
  open(`<div class="ph"><h2>Pengaturan</h2><button class="ib" data-close aria-label="Tutup">✕</button></div>
  <p class="box" style="margin-bottom:12px">Masuk sebagai <b>${esc(ME.nama||'-')}</b> · ${own?'Owner':'Staf'}</p>
- ${own?`<form id="fSet"><div class="fld"><label for="sNm">Nama usaha</label><input id="sNm" value="${esc(S.name)}"></div>${rpIn('sMd','Modal awal / saldo kas awal (Rp)',S.modalAwal)}<button class="btn red">Simpan</button></form>
+ ${own?`<form id="fSet"><div class="fld"><label for="sNm">Nama usaha</label><input id="sNm" value="${esc(S.name)}"></div>${rpIn('sMd','Modal awal / saldo kas awal (Rp)',S.modalAwal)}<div class="fld"><label for="sWa">No. WhatsApp showroom (untuk tombol di katalog)</label><input id="sWa" type="tel" inputmode="tel" placeholder="08…" value="${esc(S.wa)}"></div><div class="fld"><label for="sAl">Alamat showroom (tampil di katalog)</label><input id="sAl" value="${esc(S.alamat)}"></div><button class="btn red">Simpan</button></form>
+ <div class="dsec">Katalog calon pembeli</div><p class="mut">Halaman ini bisa dibuka siapa saja tanpa login. Isinya hanya motor stok yang dicentang “Tampilkan di katalog” (${S.motors.filter(x=>x.tampil&&!x.jual).length} unit saat ini).</p>
+ <div class="box" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><a id="sKat" href="katalog.html" target="_blank" rel="noopener" style="flex:1;color:var(--red);font-weight:700;overflow-wrap:anywhere"></a><button type="button" class="btn ghost" id="sCpL">Salin link</button></div>
  <div class="dsec">Kode showroom</div><p class="mut">Bagikan kode ini ke staf. Mereka daftar akun sendiri, lalu memasukkan kode ini untuk bergabung.</p>
  <div class="box" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b id="sKode" style="font-size:22px;letter-spacing:.12em;flex:1">••••••••</b><button class="btn ghost" id="sCpK">Salin</button><button class="btn ghost" id="sNewK">Ganti kode</button></div>`:'<p class="mut">Nama usaha, modal awal, dan kode showroom hanya bisa diubah owner.</p>'}
  <div class="dsec">Anggota</div><div class="box" id="sAng"><p class="mut">Memuat…</p></div>
@@ -334,7 +341,8 @@ $('#btnSet').onclick=async()=>{after=null;const own=isOwner();
  const drawAng=async()=>{const r=await SB.from('anggota').select('*').order('created_at');const el=$('#sAng');if(!el)return;el.innerHTML=(r.data||[]).map(a=>`<div class="li"><div><b>${esc(a.nama||'-')}</b><span class="mut">${a.peran==='owner'?'Owner':'Staf'}</span></div>${own&&a.user_id!==ME.id?`<button class="x" data-rma="${esc(a.user_id)}" aria-label="Keluarkan anggota">×</button>`:''}</div>`).join('')||'<p class="mut">-</p>';
   el.querySelectorAll('[data-rma]').forEach(b=>b.onclick=async()=>{const r2=await SB.from('anggota').delete().eq('user_id',b.dataset.rma);if(r2.error)toast('Gagal: '+r2.error.message);else{toast('Anggota dikeluarkan');drawAng()}})};drawAng();
  if(!own)return;
- $('#fSet').onsubmit=async e=>{e.preventDefault();const row={nama_usaha:$('#sNm').value.trim()||'Showroom Motor',modal_awal:num($('#sMd').value)};if(await run(async()=>{ck(await SB.from('pengaturan').update(row).eq('id',1))},'Pengaturan tersimpan'))close()};
+ $('#fSet').onsubmit=async e=>{e.preventDefault();const row={nama_usaha:$('#sNm').value.trim()||'Showroom Motor',modal_awal:num($('#sMd').value),wa_showroom:$('#sWa').value.trim(),alamat:$('#sAl').value.trim()};if(await run(async()=>{ck(await SB.from('pengaturan').update(row).eq('id',1))},'Pengaturan tersimpan'))close()};
+ const kl=new URL('katalog.html',location.href);kl.search='';kl.hash='';$('#sKat').textContent=kl.href;$('#sKat').href=kl.href;$('#sCpL').onclick=()=>navigator.clipboard.writeText(kl.href).then(()=>toast('Link katalog tersalin'),()=>toast('Gagal menyalin'));
  const k=await SB.rpc('lihat_kode');if($('#sKode'))$('#sKode').textContent=k.data||'-';
  $('#sCpK').onclick=()=>navigator.clipboard.writeText($('#sKode').textContent).then(()=>toast('Kode tersalin'),()=>toast('Gagal menyalin'));
  $('#sNewK').onclick=async()=>{const r=await SB.rpc('ganti_kode');if(r.error)toast('Gagal: '+r.error.message);else{$('#sKode').textContent=r.data;toast('Kode diganti. Kode lama tidak berlaku lagi.')}}};

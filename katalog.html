@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Katalog Motor</title>
+<meta name="theme-color" content="#121212">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* Katalog publik: papan stok showroom. Hitam pelat nomor, kertas batu, merah bata untuk aksi, harga besar. */
+:root{color-scheme:light dark;--bg:light-dark(#eeebe5,#151412);--card:light-dark(#fff,#211f1c);--ink:light-dark(#17161a,#f1eee8);--mut:light-dark(#6c675f,#a49d92);--line:light-dark(#dcd7cf,#38342e);--red:light-dark(#c8371e,#f0643f);--plate:#121212;--wa:#1f8f4e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}h1,h2,h3{line-height:1.1;text-wrap:balance}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 16px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.hd{background:var(--plate);color:#fff;padding:26px 0 22px}
+.hd small{font-size:13px;font-weight:700;letter-spacing:.02em;opacity:.7}
+.hd h1{font-size:clamp(30px,7vw,46px);font-weight:800;margin:4px 0 8px}
+.hd p{opacity:.8;font-size:15px}
+.hd .cnt{display:inline-block;margin-top:14px;border:2px solid #fff;border-radius:6px;padding:3px 12px;font-weight:800;letter-spacing:.05em}
+.tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin:16px 0}
+@media(max-width:520px){.tools{grid-template-columns:minmax(0,1fr)}}
+.tools input,.tools select{font-size:16px;padding:11px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);min-height:46px;width:100%}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;padding-bottom:40px}
+.unit{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;display:grid;grid-template-rows:auto 1fr}
+.ph{position:relative;aspect-ratio:4/3;background:light-dark(#e2ded6,#2b2925)}
+.strip{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}.strip::-webkit-scrollbar{display:none}
+.strip img{flex:none;width:100%;height:100%;object-fit:cover;scroll-snap-align:start;cursor:zoom-in}
+.ph .no{display:grid;place-items:center;height:100%;color:var(--mut)}.ph .no svg{width:38%}
+.ph .n{position:absolute;right:10px;bottom:10px;background:rgb(0 0 0/.65);color:#fff;font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px}
+.ph .nv{position:absolute;top:50%;transform:translateY(-50%);width:36px;height:36px;border-radius:50%;border:0;background:rgb(0 0 0/.55);color:#fff;font-size:18px;display:grid;place-items:center}
+.ph .nv.p{left:8px}.ph .nv.x{right:8px}
+.bd{padding:14px 16px 16px;display:grid;gap:6px;align-content:start}
+.bd h2{font-size:20px;font-weight:800}
+.bd .sp{color:var(--mut);font-size:14px}
+.bd .hr{font-size:26px;font-weight:800;margin-top:4px}
+.bd .hr.ask{font-size:17px;color:var(--mut)}
+.bd .ds{font-size:14px;white-space:pre-line}
+.wa{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:8px;background:var(--wa);color:#fff;font-weight:800;text-decoration:none;border-radius:12px;padding:12px;min-height:46px}
+.wa svg{width:20px;height:20px}
+.empty{grid-column:1/-1;text-align:center;color:var(--mut);padding:50px 10px}
+.ft{border-top:1px solid var(--line);padding:18px 0 30px;color:var(--mut);font-size:13px}
+#lb{position:fixed;inset:0;background:rgb(0 0 0/.92);display:grid;place-items:center;z-index:10;cursor:zoom-out}#lb[hidden]{display:none}
+#lb img{max-width:96vw;max-height:92vh;border-radius:10px}
+</style>
+</head>
+<body>
+<header class="hd"><div class="wrap">
+  <small>Katalog stok motor</small>
+  <h1 id="nm">Showroom Motor</h1>
+  <p id="al" hidden></p>
+  <span class="cnt" id="cnt">Memuat…</span>
+</div></header>
+<main class="wrap">
+  <div class="tools"><input id="q" type="search" placeholder="Cari merk, tipe, tahun, warna…" aria-label="Cari motor">
+  <select id="urut" aria-label="Urutkan"><option value="baru">Terbaru</option><option value="murah">Harga termurah</option><option value="mahal">Harga tertinggi</option></select></div>
+  <div class="grid" id="grid"></div>
+</main>
+<footer class="ft"><div class="wrap">Stok bisa berubah sewaktu-waktu. Hubungi showroom untuk memastikan unit masih tersedia.</div></footer>
+<div id="lb" hidden><img id="lbi" alt="Foto motor"></div>
+<script src="supabase.js"></script>
+<script>
+{
+const SB=supabase.createClient('https://vjlebiwcngjpgvmgroob.supabase.co','sb_publishable_Kf2njVYsNsQr_WjSlD02og_o9LlH6M6',{auth:{persistSession:false,autoRefreshToken:false,storageKey:'katalog-anon'}});
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rp=n=>'Rp'+Math.round(+n||0).toLocaleString('id-ID');
+const MOTOR='<svg viewBox="0 0 120 80" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="56" r="14"/><circle cx="96" cy="56" r="14"/><path d="M24 56l20-24h26l12 24h14M44 32l-6-10h14M70 32l8-14h10"/></svg>';
+const WAI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 21l2.1-5.3A8.5 8.5 0 1 1 21 11.5z"/></svg>';
+let D={nama:'',wa:'',alamat:'',unit:[]},U={};
+const waNum=v=>{let n=String(v||'').replace(/\D/g,'');if(n.startsWith('0'))n='62'+n.slice(1);else if(n.startsWith('8'))n='62'+n;return n.length>=9?n:''};
+function draw(){const q=$('#q').value.trim().toLowerCase(),u=$('#urut').value;
+ let l=D.unit.filter(m=>!q||[m.merk,m.tipe,m.tahun,m.warna,m.deskripsi].join(' ').toLowerCase().includes(q));
+ if(u!=='baru')l=l.slice().sort((a,b)=>{const x=+a.harga||0,y=+b.harga||0;if(!x!==!y)return x?-1:1;return u==='murah'?x-y:y-x});
+ const wa=waNum(D.wa);
+ $('#grid').innerHTML=l.map(m=>{const fs=(m.fotos||[]).map(p=>U[p]).filter(Boolean),nm=[m.merk,m.tipe,m.tahun].filter(Boolean).join(' ')||'Motor';
+  return`<article class="unit"><div class="ph">${fs.length?`<div class="strip">${fs.map((f,i)=>`<img src="${esc(f)}" loading="lazy" alt="${esc(nm)} foto ${i+1}">`).join('')}</div>${fs.length>1?`<button class="nv p" aria-label="Foto sebelumnya">‹</button><button class="nv x" aria-label="Foto berikutnya">›</button><span class="n">${fs.length} foto</span>`:''}`:`<div class="no">${MOTOR}</div>`}</div>
+  <div class="bd"><h2>${esc(nm)}</h2>${m.warna?`<span class="sp">Warna ${esc(m.warna)}</span>`:''}
+  ${+m.harga?`<div class="hr num">${rp(m.harga)}</div>`:'<div class="hr ask">Hubungi untuk harga</div>'}
+  ${m.deskripsi?`<p class="ds">${esc(m.deskripsi)}</p>`:''}
+  ${wa?`<a class="wa" href="https://wa.me/${wa}?text=${encodeURIComponent('Halo, saya tertarik dengan '+nm+(m.warna?' warna '+m.warna:'')+' di katalog. Apakah masih tersedia?')}" target="_blank" rel="noopener">${WAI}Tanya via WhatsApp</a>`:''}</div></article>`}).join('')
+  ||`<div class="empty">${D.unit.length?'Tidak ada motor yang cocok dengan pencarian.':'Belum ada motor di katalog saat ini. Silakan cek lagi nanti.'}</div>`}
+async function load(){try{
+ const r=await SB.rpc('katalog');if(r.error)throw r.error;D=r.data||D;D.unit=D.unit||[];
+ const need=[...new Set(D.unit.flatMap(m=>m.fotos||[]))].filter(p=>p&&!U[p]);
+ for(let i=0;i<need.length;i+=100){const s=await SB.storage.from('foto').createSignedUrls(need.slice(i,i+100),86400);(s.data||[]).forEach(d=>{if(d.signedUrl)U[d.path]=d.signedUrl})}
+ $('#nm').textContent=D.nama||'Showroom Motor';document.title='Katalog '+(D.nama||'Motor');
+ $('#al').hidden=!D.alamat;$('#al').textContent=D.alamat||'';
+ $('#cnt').textContent=D.unit.length+' UNIT TERSEDIA';draw()}
+ catch(e){$('#cnt').textContent='GAGAL MEMUAT';$('#grid').innerHTML='<div class="empty">Katalog belum bisa dimuat. Coba muat ulang halaman.</div>'}}
+$('#q').oninput=draw;$('#urut').onchange=draw;
+$('#grid').onclick=e=>{const b=e.target.closest('.nv');if(b){const s=b.parentElement.querySelector('.strip');s.scrollBy({left:(b.classList.contains('x')?1:-1)*s.clientWidth,behavior:'smooth'});return}
+ if(e.target.matches('.strip img')){$('#lbi').src=e.target.src;$('#lb').hidden=false}};
+$('#lb').onclick=()=>$('#lb').hidden=true;addEventListener('keydown',e=>{if(e.key==='Escape')$('#lb').hidden=true});
+load();setInterval(()=>{if(!document.hidden)load()},300000);
+}
+</script>
+</body>
+</html>
